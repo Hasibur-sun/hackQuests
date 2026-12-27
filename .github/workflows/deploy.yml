@@ -1,0 +1,47 @@
+# Checks the event list, then puts the site online.
+# If the check fails, the version that is already online stays as it is.
+name: Check and publish site
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check the event list
+        run: python3 tools/check.py
+      - name: Collect the site files
+        run: |
+          mkdir -p _site/data
+          cp index.html _site/
+          cp data/hackathons.json _site/data/
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+
+  publish:
+    if: github.event_name != 'pull_request'
+    needs: check
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/configure-pages@v6
+      - id: deployment
+        uses: actions/deploy-pages@v5
